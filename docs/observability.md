@@ -29,7 +29,10 @@ different `job` labels.
 - `celery_task_total{task_name,state}` / `celery_task_duration_seconds{task_name}` — every task, not just the `task_executions`-tracked allowlist (see `app/tasks/monitoring.py`) — cheap in-memory counter work vs. that table's deliberately-scoped-down DB writes
 - `celery_queue_depth{queue}` — live `LLEN` on each of the three named queues (`ingestion`/`embedding`/`maintenance`)
 - `celery_active_workers` — count of workers that answered the last `celery.control.inspect().ping()`, refreshed every minute by the `record-worker-heartbeats` beat task
-- `ingestion_lag_seconds{source}` — seconds since the last `CollectionRun` with `status="ok"` per source; a source silently going stale (an ATS API change, a boards being deprecated) shows up here before anyone notices a search-result gap
+- `ingestion_lag_seconds{source}` — seconds since the latest `CollectionRun` with
+  status `ok` or `empty` for each source. A successful check that finds zero postings
+  still refreshes the metric. On a fresh worker, a source with no successful run has
+  no series, so the twelve-hour lag alert cannot detect it by itself.
 - Default `prometheus_client` process/GC collectors — `process_cpu_seconds_total`, `process_resident_memory_bytes`, etc., automatically on the api's single-process registry
 
 ## Grafana
