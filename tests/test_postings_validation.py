@@ -22,7 +22,7 @@ def test_search_rejects_unbounded_text_filters_before_querying_database():
 
 def test_fts_pagination_uses_a_stable_primary_key_tiebreaker():
     count_result = MagicMock()
-    count_result.scalar.return_value = 0
+    count_result.scalar.return_value = 40
     rows_result = MagicMock()
     rows_result.all.return_value = []
     db = MagicMock()
@@ -33,3 +33,20 @@ def test_fts_pagination_uses_a_stable_primary_key_tiebreaker():
     statement = db.execute.call_args_list[1].args[0]
     compiled = str(statement.compile(dialect=postgresql.dialect()))
     assert "postings.posted_at DESC NULLS LAST, postings.id DESC" in compiled
+
+
+def test_fts_page_past_the_end_keeps_total_without_selecting_rows():
+    db = MagicMock()
+    db.execute.return_value.scalar.return_value = 40
+
+    result = postings._fts_results(db, "", "", "", page=3, page_size=20)
+
+    assert result == {
+        "total": 40,
+        "page": 3,
+        "page_size": 20,
+        "pages": 2,
+        "mode": "fts",
+        "results": [],
+    }
+    db.execute.assert_called_once()
