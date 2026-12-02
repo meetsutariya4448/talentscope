@@ -126,26 +126,24 @@ def top_companies(
 @router.get("/clusters")
 def get_clusters(db: Session = Depends(get_db)):
     """Return the most recent clustering run: per-cluster label, size, and top skills."""
-    latest_run_at = db.execute(select(func.max(SkillCluster.run_at))).scalar()
-
-    if not latest_run_at:
-        return {"clusters": [], "run_at": None, "k": 0, "silhouette": None,
-                "message": "No clustering run yet — POST /analytics/clusters/run to trigger one"}
-
+    latest_run_at = select(func.max(SkillCluster.run_at)).scalar_subquery()
     clusters = db.execute(
         select(SkillCluster)
         .where(SkillCluster.run_at == latest_run_at)
-        .order_by(SkillCluster.size.desc())
+        .order_by(SkillCluster.size.desc(), SkillCluster.cluster_id.asc())
     ).scalars().all()
+    if not clusters:
+        return {"clusters": [], "run_at": None, "k": 0, "silhouette": None,
+                "message": "No clustering run yet — POST /analytics/clusters/run to trigger one"}
 
     sil = (
         float(clusters[0].silhouette)
-        if clusters and clusters[0].silhouette is not None
+        if clusters[0].silhouette is not None
         else None
     )
 
     return {
-        "run_at":     latest_run_at.isoformat(),
+        "run_at":     clusters[0].run_at.isoformat(),
         "k":          len(clusters),
         "silhouette": round(sil, 4) if sil is not None else None,
         "clusters": [

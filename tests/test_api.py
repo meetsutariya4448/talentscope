@@ -57,9 +57,8 @@ def test_cluster_summary_preserves_zero_silhouette():
     from app.api.analytics import get_clusters
 
     run_at = datetime(2026, 1, 1)
-    latest_result = MagicMock()
-    latest_result.scalar.return_value = run_at
     cluster = MagicMock(
+        run_at=run_at,
         cluster_id=0,
         label="Uncategorized",
         size=4,
@@ -69,7 +68,7 @@ def test_cluster_summary_preserves_zero_silhouette():
     clusters_result = MagicMock()
     clusters_result.scalars.return_value.all.return_value = [cluster]
     db = MagicMock()
-    db.execute.side_effect = [latest_result, clusters_result]
+    db.execute.return_value = clusters_result
 
     result = get_clusters(db=db)
 
@@ -80,9 +79,8 @@ def test_cluster_summary_degrades_corrupt_top_skills_to_empty_list():
     from app.api.analytics import get_clusters
 
     run_at = datetime(2026, 1, 1)
-    latest_result = MagicMock()
-    latest_result.scalar.return_value = run_at
     cluster = MagicMock(
+        run_at=run_at,
         cluster_id=1,
         label="Backend",
         size=2,
@@ -92,11 +90,31 @@ def test_cluster_summary_degrades_corrupt_top_skills_to_empty_list():
     clusters_result = MagicMock()
     clusters_result.scalars.return_value.all.return_value = [cluster]
     db = MagicMock()
-    db.execute.side_effect = [latest_result, clusters_result]
+    db.execute.return_value = clusters_result
 
     result = get_clusters(db=db)
 
     assert result["clusters"][0]["top_skills"] == []
+
+
+def test_cluster_summary_returns_latest_run_in_stable_order(db):
+    from app.api.analytics import get_clusters
+    from app.models import SkillCluster
+
+    older = datetime(2026, 1, 1)
+    latest = datetime(2026, 1, 2)
+    db.add_all([
+        SkillCluster(cluster_id=0, size=50, run_at=older),
+        SkillCluster(cluster_id=2, size=10, run_at=latest),
+        SkillCluster(cluster_id=1, size=10, run_at=latest),
+        SkillCluster(cluster_id=0, size=5, run_at=latest),
+    ])
+    db.flush()
+
+    result = get_clusters(db=db)
+
+    assert result["run_at"] == latest.isoformat()
+    assert [cluster["cluster_id"] for cluster in result["clusters"]] == [1, 2, 0]
 
 
 def test_cluster_summary_rejects_non_string_skill_payloads():
