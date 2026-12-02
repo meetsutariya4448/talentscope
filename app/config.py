@@ -64,11 +64,9 @@ class Settings(BaseSettings):
     db_pool_pre_ping: bool = True
 
     # HNSW runtime search width for vector_search() (app/search/hybrid.py).
-    # None means "don't override" — pgvector auto-raises the effective value
-    # to at least the query's LIMIT regardless (see docs/db-engineering.md),
-    # so this only matters as an override *above* TOP_K to trade latency for
-    # closer-to-exact recall on the RRF candidate pool. Tune via
-    # scripts/db_engineering_report.py's ef_search sweep before changing.
+    # None keeps the pgvector default. SQL LIMIT does not increase the HNSW
+    # search width, so a vector query can return fewer candidates than its
+    # limit. Tune with representative data as described in docs/db-engineering.md.
     vector_ef_search: int | None = Field(default=None, ge=1)
 
     # Warm the sentence-transformers model in a background thread at startup

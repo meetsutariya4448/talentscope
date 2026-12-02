@@ -76,6 +76,8 @@ requests up to `TOP_K=200` vector candidates (`app/search/hybrid.py`), so a
 larger `vector_ef_search` may matter for both result count and recall. This
 application sets `hnsw.ef_search` with `SET LOCAL` only when the optional
 configuration value is provided; otherwise it leaves the pgvector default.
+Set `VECTOR_EF_SEARCH` in the API process environment to apply a per-transaction
+override, or omit it to keep the default.
 Whether PostgreSQL chooses the HNSW index for a given query must be checked
 with `EXPLAIN`, and tuning needs representative real-data measurements.
 See [pgvector's HNSW documentation](https://github.com/pgvector/pgvector#hnsw).
