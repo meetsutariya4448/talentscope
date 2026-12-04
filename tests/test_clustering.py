@@ -64,15 +64,14 @@ def test_top_skill_baseline_uses_only_clustered_postings():
 
     member_rows = MagicMock()
     member_rows.fetchall.return_value = [(11, "Python"), (12, "Python")]
-    global_rows = MagicMock()
-    global_rows.fetchall.return_value = [("Python", 2)]
     db = MagicMock()
-    db.execute.side_effect = [member_rows, global_rows]
+    db.execute.return_value = member_rows
 
     result = _cluster_top_skills({0: [11, 12]}, db, n_total=2)
 
     assert result == {0: ["Python"]}
-    assert db.execute.call_args_list[1].args[1] == {"ids": [11, 12]}
+    db.execute.assert_called_once()
+    assert db.execute.call_args.args[1] == {"ids": [11, 12]}
 
 
 def test_top_skill_ties_are_ordered_deterministically():
@@ -83,14 +82,26 @@ def test_top_skill_ties_are_ordered_deterministically():
         (11, "Zig"), (12, "Zig"), (13, "Zig"),
         (11, "Alpha"), (12, "Alpha"), (13, "Alpha"),
     ]
-    global_rows = MagicMock()
-    global_rows.fetchall.return_value = [("Zig", 3), ("Alpha", 3)]
     db = MagicMock()
-    db.execute.side_effect = [member_rows, global_rows]
+    db.execute.return_value = member_rows
 
     result = _cluster_top_skills({0: [11, 12, 13]}, db, n_total=3)
 
     assert result == {0: ["Alpha", "Zig"]}
+
+
+def test_top_skill_ranking_uses_frequency_across_all_clusters():
+    from app.ml.clustering import _cluster_top_skills
+
+    db = MagicMock()
+    db.execute.return_value.fetchall.return_value = [
+        *[(posting_id, "Common") for posting_id in range(1, 7)],
+        *[(posting_id, "Specific") for posting_id in range(1, 4)],
+    ]
+
+    assert _cluster_top_skills({0: [1, 2, 3], 1: [4, 5, 6]}, db, n_total=6) == {
+        0: ["Specific", "Common"], 1: ["Common"],
+    }
 
 
 def test_clustering_returns_expected_structure(db):

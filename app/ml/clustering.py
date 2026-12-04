@@ -111,22 +111,10 @@ def _cluster_top_skills(
         {"ids": all_ids},
     ).fetchall()
 
-    # Clustering-corpus counts: how many embedded postings have each skill.
-    # Unembedded postings are not cluster members, so allowing them into this
-    # denominator makes a skill look artificially common and suppresses it in
-    # every cluster label.
-    global_rows = db.execute(
-        text("""
-            SELECT s.name, COUNT(DISTINCT ps.posting_id) AS cnt
-            FROM posting_skills ps
-            JOIN skills s ON ps.skill_id = s.id
-            WHERE ps.posting_id = ANY(:ids)
-            GROUP BY s.name
-        """),
-        {"ids": all_ids},
-    ).fetchall()
-    # Fraction of embedded postings in this clustering run carrying the skill.
-    corpus_freq: dict[str, float] = {r[0]: r[1] / n_total for r in global_rows}
+    # Each posting/skill pair is unique, as is each skill name. Use the same
+    # rows for both counts so concurrent skill edits cannot skew the baseline.
+    corpus_counts = Counter(skill_name for _, skill_name in rows)
+    corpus_freq = {name: count / n_total for name, count in corpus_counts.items()}
 
     # posting_id → cluster_id reverse map
     pid_to_cluster: dict[int, int] = {}
