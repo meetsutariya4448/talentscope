@@ -43,6 +43,12 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Validate shell syntax
+        run: |
+          for script in scripts/*.sh k6/*.sh k8s/*.sh; do
+            bash -n "$script" || exit
+          done
+
       - name: Install dependencies
         run: pip install -r requirements.txt
 
