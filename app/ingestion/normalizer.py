@@ -47,41 +47,51 @@ def _first_text(*values) -> str:
     return ""
 
 
-def _safe_url(*values) -> str:
-    """Return the first absolute HTTP(S) URL from provider-controlled data."""
-    for value in values:
-        candidate = _text(value).strip()
-        if not candidate:
-            continue
-        if len(candidate) > _MAX_JOB_URL_LENGTH:
-            continue
-        if any(unicodedata.category(character).startswith("C") for character in candidate):
-            continue
-        try:
-            parsed = urlsplit(candidate)
-        except ValueError:
-            continue
-        if parsed.username is not None or parsed.password is not None:
-            continue
-        try:
-            hostname = parsed.hostname
-            parsed.port  # Access validates an optional port before persistence.
-        except ValueError:
-            continue
-        if not hostname:
-            continue
-        hostname = hostname.lower()
+def valid_job_url(url) -> bool:
+    """Accept absent URLs or public HTTP(S) links for ingestion and cached answers."""
+    if url is None or url == "":
+        return True
+    if (
+        not isinstance(url, str)
+        or len(url) > _MAX_JOB_URL_LENGTH
+        or not url.isprintable()
+        or any(char.isspace() for char in url)
+        or "\\" in url
+    ):
+        return False
+    try:
+        parsed = urlsplit(url)
+        if parsed.netloc.endswith(":"):
+            return False
+        # Accessing ``port`` validates both its numeric form and range.
+        _ = parsed.port
+        hostname = parsed.hostname
+        if not hostname or hostname.endswith(".") or "%" in hostname:
+            return False
         if hostname == "localhost" or hostname.endswith(".localhost"):
-            continue
+            return False
         try:
             address = ipaddress.ip_address(hostname)
         except ValueError:
             if "." not in hostname:
-                continue
+                return False
         else:
             if not address.is_global:
-                continue
-        if parsed.scheme.lower() in {"http", "https"}:
+                return False
+        return (
+            parsed.scheme in {"http", "https"}
+            and parsed.username is None
+            and parsed.password is None
+        )
+    except (TypeError, ValueError):
+        return False
+
+
+def _safe_url(*values) -> str:
+    """Return the first absolute HTTP(S) URL from provider-controlled data."""
+    for value in values:
+        candidate = _text(value).strip()
+        if candidate and valid_job_url(candidate):
             return candidate
     return ""
 

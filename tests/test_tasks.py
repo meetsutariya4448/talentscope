@@ -331,6 +331,12 @@ def test_normalizers_reject_job_urls_with_embedded_credentials(url):
     "url",
     [
         "http://localhost/job",
+        "http://localhost./job",
+        "http://127.0.0.1./job",
+        "http://%31%32%37.0.0.1/job",
+        "https://example.test:/job",
+        "https://example.test/a b",
+        "https://example.test/job\\details",
         "https://jobs.localhost/job",
         "http://127.0.0.1/job",
         "http://10.0.0.1/job",
