@@ -3,8 +3,10 @@ import re
 from html import unescape
 
 _RELATIVE_DATE_PATTERNS = [
-    re.compile(r"posted\s+\d+\+?\s*(day|week|month|hour)s?\s+ago", re.IGNORECASE),
-    re.compile(r"\b\d+\+?\s*(day|week|month|hour)s?\s+ago\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:posted\s+)?\d+\+?\s*(?:minute|hour|day|week|month)s?\s+ago\b",
+        re.IGNORECASE,
+    ),
     re.compile(r"\bjust\s+posted\b", re.IGNORECASE),
     re.compile(r"\bposted\s+today\b", re.IGNORECASE),
 ]

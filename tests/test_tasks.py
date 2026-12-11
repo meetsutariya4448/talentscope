@@ -36,6 +36,12 @@ def test_extract_skills_respects_unicode_word_boundaries():
     }
 
 
+def test_extract_skills_recognizes_wrapped_multiword_names():
+    text = "Machine\n  Learning, GitHub\tActions and Power\u00a0BI"
+    assert set(extract_skills(text)) == {"Machine Learning", "GitHub Actions", "Power BI"}
+    assert "Machine Learning" not in extract_skills("Machine-LearningOps")
+
+
 def test_extract_skills_empty():
     assert extract_skills("") == []
     assert extract_skills(None) == []
@@ -331,6 +337,12 @@ def test_normalizers_reject_job_urls_with_embedded_credentials(url):
     "url",
     [
         "http://localhost/job",
+        "http://localhost./job",
+        "http://127.0.0.1./job",
+        "http://%31%32%37.0.0.1/job",
+        "https://example.test:/job",
+        "https://example.test/a b",
+        "https://example.test/job\\details",
         "https://jobs.localhost/job",
         "http://127.0.0.1/job",
         "http://10.0.0.1/job",

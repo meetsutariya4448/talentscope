@@ -340,3 +340,9 @@ def test_detect_disappeared_ignores_adzuna(db):
     db.refresh(posting)
     assert count == 0
     assert posting.disappeared_at is None
+
+
+def test_normalize_description_ignores_minute_to_hour_age_transitions():
+    for age in ("Posted 1 minute ago", "59 minutes ago", "Posted 1 hour ago"):
+        assert normalize_description(f"Engineer {age}") == "engineer"
+    assert normalize_description("Respond within 5 minutes") == "respond within 5 minutes"

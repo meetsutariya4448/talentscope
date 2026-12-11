@@ -16,6 +16,10 @@ def test_engine():
     engine = create_engine(TEST_DB_URL)
     # pgvector extension must exist before create_all() tries to build Vector columns
     with engine.connect() as conn:
+        # Teardown drops every mapped table. Check the connected database,
+        # since connection parameters can override the URL path.
+        if not conn.scalar(text("SELECT current_database()")).endswith("_test"):
+            pytest.fail("TEST_DATABASE_URL must connect to a disposable database ending in _test")
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         conn.commit()
     from app.database import Base

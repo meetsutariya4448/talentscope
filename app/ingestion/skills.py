@@ -82,5 +82,5 @@ def extract_skills(text: str) -> list[str]:
     """Extract skill names from text using case-insensitive word boundary matching."""
     if not text:
         return []
-    text_lower = text.lower()
+    text_lower = " ".join(text.lower().split())
     return [name for name, pattern in _SKILL_PATTERNS if pattern.search(text_lower)]

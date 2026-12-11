@@ -9,14 +9,13 @@ No LangChain/LlamaIndex. Steps:
 """
 
 import hashlib
-import ipaddress
 import json
 import logging
 import math
 import time
-from urllib.parse import urlsplit
 
 from app.config import settings
+from app.ingestion.normalizer import valid_job_url
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +35,6 @@ MAX_CACHED_TITLE_CHARS = 512
 MAX_CACHED_COMPANY_NAME_CHARS = 255
 MAX_CACHED_LOCATION_CHARS = 255
 MAX_CACHED_SOURCE_CHARS = 50
-MAX_CACHED_URL_CHARS = 2048
 MAX_CACHED_SALARY = 9_999_999_999.99
 CACHED_SOURCE_FIELDS = {
     "id", "title", "company_name", "location", "salary_min", "salary_max",
@@ -122,46 +120,6 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _valid_cached_url(url) -> bool:
-    """Accept absent URLs or the same public HTTP(S) shape ingestion stores."""
-    if url is None or url == "":
-        return True
-    if (
-        not isinstance(url, str)
-        or len(url) > MAX_CACHED_URL_CHARS
-        or not url.isprintable()
-        or any(char.isspace() for char in url)
-        or "\\" in url
-    ):
-        return False
-    try:
-        parsed = urlsplit(url)
-        if parsed.netloc.endswith(":"):
-            return False
-        # Accessing ``port`` validates both its numeric form and range.
-        _ = parsed.port
-        hostname = parsed.hostname
-        if not hostname or hostname.endswith(".") or "%" in hostname:
-            return False
-        if hostname == "localhost" or hostname.endswith(".localhost"):
-            return False
-        try:
-            address = ipaddress.ip_address(hostname)
-        except ValueError:
-            if "." not in hostname:
-                return False
-        else:
-            if not address.is_global:
-                return False
-        return (
-            parsed.scheme in {"http", "https"}
-            and parsed.username is None
-            and parsed.password is None
-        )
-    except (TypeError, ValueError):
-        return False
-
-
 def _valid_model_name(model) -> bool:
     return model is None or (
         isinstance(model, str)
@@ -233,7 +191,7 @@ def _valid_cached_payload(payload) -> bool:
                     and source["source"].isprintable()
                 )
             )
-            and _valid_cached_url(source.get("url"))
+            and valid_job_url(source.get("url"))
             for source in sources
         )
     ):
