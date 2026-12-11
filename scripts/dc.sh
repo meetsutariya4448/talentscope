@@ -21,8 +21,6 @@ STATE_FILE=".deploy-state"
   exit 1
 }
 
-# shellcheck disable=SC2046
-export $(grep -E '^(CURRENT_TAG|POSTGRES_PASSWORD|GRAFANA_ADMIN_PASSWORD)=' "$STATE_FILE" | xargs -0 echo | tr '\n' ' ') >/dev/null 2>&1 || true
 while IFS='=' read -r k v; do
   case "$k" in
     CURRENT_TAG) export TALENTSCOPE_TAG="$v" ;;

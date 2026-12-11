@@ -1063,3 +1063,22 @@ esac
     assert "not a readable pg_dump archive" in result.stderr
     assert "pg_restore --list" in docker_log.read_text(encoding="utf-8")
     assert not destructive_marker.exists()
+
+
+def test_dc_keeps_password_words_out_of_compose_environment(tmp_path):
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    for name in ("dc.sh", "_compose.sh"):
+        (scripts / name).write_bytes((REPO_ROOT / "scripts" / name).read_bytes())
+    (tmp_path / ".deploy-state").write_text(
+        "CURRENT_TAG=v1\nPOSTGRES_PASSWORD=a EXTRA_VAR=injected\nGRAFANA_ADMIN_PASSWORD=b\n"
+    )
+    _write_executable(
+        tmp_path / "docker",
+        '#!/bin/sh\necho "$*|$TALENTSCOPE_TAG|$POSTGRES_PASSWORD|${EXTRA_VAR-unset}"\n',
+    )
+    env = os.environ.copy()
+    env.pop("EXTRA_VAR", None)
+    env["PATH"] = f"{tmp_path}:{env['PATH']}"
+    result = subprocess.check_output(["bash", scripts / "dc.sh", "ps"], env=env, text=True)
+    assert result.strip() == "compose -f docker-compose.deploy.yml ps|v1|a EXTRA_VAR=injected|unset"
