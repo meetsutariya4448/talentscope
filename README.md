@@ -128,6 +128,12 @@ including the local PostgreSQL database.
 
 ## Testing and scope
 
+Use a disposable PostgreSQL database with pgvector for integration tests.
+Set `TEST_DATABASE_URL` and `DATABASE_URL` to that database before running
+`python -m pytest tests/`. The fixture checks that the connected database name
+ends in `_test` (for example, `talentscope_test`) because teardown drops the
+application tables. Keep development and production data in separate databases.
+
 **Historical CI:** 171 tests passed at commit `3dcb380` on `main` ([run 34087037678](https://github.com/meetsutariya4448/talentscope/actions/runs/34087037678)), against PostgreSQL with pgvector and Redis service containers. That run does not verify newer commits. The workflow now runs on pushes to every branch; check the [latest branch CI run](https://github.com/meetsutariya4448/talentscope/actions/workflows/ci.yml) for the exact commit being evaluated.
 
 - Ingestion idempotency is tested against real PostgreSQL, not a mock: repeated ingestion, skill links following changed content, dead-letter writes.
