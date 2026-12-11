@@ -36,6 +36,12 @@ def test_extract_skills_respects_unicode_word_boundaries():
     }
 
 
+def test_extract_skills_recognizes_wrapped_multiword_names():
+    text = "Machine\n  Learning, GitHub\tActions and Power\u00a0BI"
+    assert set(extract_skills(text)) == {"Machine Learning", "GitHub Actions", "Power BI"}
+    assert "Machine Learning" not in extract_skills("Machine-LearningOps")
+
+
 def test_extract_skills_empty():
     assert extract_skills("") == []
     assert extract_skills(None) == []
