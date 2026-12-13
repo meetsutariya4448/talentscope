@@ -183,12 +183,11 @@ def _row_to_dict(row) -> dict:
 
 @router.get("/stats")
 def posting_stats(db: Session = Depends(get_db)):
-    total = db.execute(select(func.count(Posting.id))).scalar()
-    by_source = db.execute(
+    source_counts = dict(db.execute(
         select(Posting.source, func.count(Posting.id))
         .group_by(Posting.source)
-    ).all()
+    ).all())
     return {
-        "total_postings": total,
-        "by_source": {source: count for source, count in by_source},
+        "total_postings": sum(source_counts.values()),
+        "by_source": source_counts,
     }

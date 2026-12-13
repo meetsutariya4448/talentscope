@@ -95,7 +95,7 @@ def load_target_companies(path: Path = CONFIG_PATH) -> dict[str, list[dict]]:
                     f"string of at most {MAX_COMPANY_FIELD_LENGTH} characters"
                 )
             seen_tokens.add(token)
-            validated_entries.append(entry)
+            validated_entries.append({"token": token, "name": name or token})
         validated[source] = validated_entries
     return validated
 

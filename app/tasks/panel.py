@@ -37,35 +37,28 @@ def _detect_disappeared(db, today) -> int:
     now = datetime.now(timezone.utc)
     seen_today = select(PostingSnapshot.posting_id).where(PostingSnapshot.snapshot_date == today)
 
-    candidates = (
-        db.execute(
-            select(Posting).where(
-                Posting.source.in_(AUTHORITATIVE_SOURCES),
-                Posting.disappeared_at.is_(None),
-                ~Posting.id.in_(seen_today),
-            )
+    checked_today = (
+        select(CollectionRunCompany.id)
+        .join(CollectionRun, CollectionRun.id == CollectionRunCompany.run_id)
+        .where(
+            CollectionRun.collection_date == today,
+            CollectionRunCompany.source == Posting.source,
+            CollectionRunCompany.company_token == Posting.company_token,
+            CollectionRunCompany.status.in_(CHECKED_STATUSES),
         )
-        .scalars()
-        .all()
+        .exists()
     )
-
-    count = 0
+    candidates = db.scalars(
+        select(Posting).where(
+            Posting.source.in_(AUTHORITATIVE_SOURCES),
+            Posting.disappeared_at.is_(None),
+            ~Posting.id.in_(seen_today),
+            checked_today,
+        )
+    ).all()
     for posting in candidates:
-        checked = db.execute(
-            select(CollectionRunCompany.id)
-            .join(CollectionRun, CollectionRun.id == CollectionRunCompany.run_id)
-            .where(
-                CollectionRun.collection_date == today,
-                CollectionRunCompany.source == posting.source,
-                CollectionRunCompany.company_token == posting.company_token,
-                CollectionRunCompany.status.in_(CHECKED_STATUSES),
-            )
-            .limit(1)
-        ).first()
-        if checked is not None:
-            posting.disappeared_at = now
-            count += 1
-    return count
+        posting.disappeared_at = now
+    return len(candidates)
 
 
 def _rollup_collection_run(db, source: str, today) -> None:

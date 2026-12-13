@@ -126,35 +126,35 @@ def embed_missing_postings(self, batch_size: int = 200):
             .order_by(Posting.id)
             .limit(batch_size)
         ).scalars().all()
-
-        rc = _get_redis()
-        dispatched = 0
-        skipped_in_flight = 0
-        for pid in ids:
-            if rc is not None:
-                # Atomic claim: only the first caller to see this id un-set
-                # gets to dispatch it, so an overlapping firing (previous
-                # hour's batch still embedding) skips ids already in flight
-                # instead of re-dispatching duplicate work.
-                claimed = rc.set(f"{PENDING_NS}:{pid}", "1", nx=True, ex=PENDING_TTL)
-                if not claimed:
-                    skipped_in_flight += 1
-                    continue
-            try:
-                embed_posting.delay(pid)
-            except Exception:
-                # The task was never accepted by the broker, so release the
-                # claim immediately.  Leaving it behind would make the retry
-                # skip this posting until the one-hour TTL expires.
-                if rc is not None:
-                    _release_pending(rc, pid)
-                raise
-            dispatched += 1
-
-        logger.info(
-            f"embed_missing_postings: dispatched {dispatched} tasks, "
-            f"skipped {skipped_in_flight} already in flight"
-        )
-        return {"dispatched": dispatched, "skipped_in_flight": skipped_in_flight}
     finally:
         db.close()
+
+    rc = _get_redis()
+    dispatched = 0
+    skipped_in_flight = 0
+    for pid in ids:
+        if rc is not None:
+            # Atomic claim: only the first caller to see this id un-set
+            # gets to dispatch it, so an overlapping firing (previous
+            # hour's batch still embedding) skips ids already in flight
+            # instead of re-dispatching duplicate work.
+            claimed = rc.set(f"{PENDING_NS}:{pid}", "1", nx=True, ex=PENDING_TTL)
+            if not claimed:
+                skipped_in_flight += 1
+                continue
+        try:
+            embed_posting.delay(pid)
+        except Exception:
+            # The task was never accepted by the broker, so release the
+            # claim immediately.  Leaving it behind would make the retry
+            # skip this posting until the one-hour TTL expires.
+            if rc is not None:
+                _release_pending(rc, pid)
+            raise
+        dispatched += 1
+
+    logger.info(
+        f"embed_missing_postings: dispatched {dispatched} tasks, "
+        f"skipped {skipped_in_flight} already in flight"
+    )
+    return {"dispatched": dispatched, "skipped_in_flight": skipped_in_flight}

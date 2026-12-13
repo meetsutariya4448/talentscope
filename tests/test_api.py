@@ -236,6 +236,19 @@ def test_analytics_rankings_use_stable_name_tiebreakers():
     assert "count(postings.id) DESC, companies.name ASC" in company_query
 
 
+def test_posting_stats_derives_total_from_one_query():
+    from app.api.postings import posting_stats
+
+    db = MagicMock()
+    db.execute.return_value.all.return_value = [("lever", 3), ("ashby", 2)]
+
+    assert posting_stats(db) == {
+        "total_postings": 5,
+        "by_source": {"lever": 3, "ashby": 2},
+    }
+    assert db.execute.call_count == 1
+
+
 def test_posting_stats(client):
     resp = client.get("/postings/stats")
     assert resp.status_code == 200

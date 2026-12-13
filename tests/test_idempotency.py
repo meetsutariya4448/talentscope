@@ -343,7 +343,11 @@ def test_embed_dispatch_failure_releases_pending_claim():
     with patch.object(embedding_mod, "SessionLocal", return_value=mock_db), \
          patch.object(embedding_mod, "_get_redis", return_value=mock_redis), \
          patch.object(embedding_mod, "embed_posting") as mock_embed_posting:
-        mock_embed_posting.delay.side_effect = ConnectionError("broker unavailable")
+        def fail_dispatch(_posting_id):
+            mock_db.close.assert_called_once_with()
+            raise ConnectionError("broker unavailable")
+
+        mock_embed_posting.delay.side_effect = fail_dispatch
 
         with pytest.raises(ConnectionError, match="broker unavailable"):
             embedding_mod.embed_missing_postings()
