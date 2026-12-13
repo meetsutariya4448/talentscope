@@ -106,6 +106,9 @@ def _get_or_create_company(db, name: str, slug: str) -> int:
 
 
 def _dispatch_batch(source: str, cursor_key: str, companies: list, fetch_task) -> dict:
+    if not companies:
+        return {"dispatched": []}
+
     rc = _get_redis()
     if rc is None:
         logger.warning("Redis unavailable — falling back to batch 0 for %s", source)

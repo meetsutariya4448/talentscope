@@ -333,3 +333,18 @@ class TestRedisFallback:
 
         expected = [s for s, _ in LEVER_COMPANIES[:BATCH_SIZE]]
         assert result["dispatched"] == expected
+
+
+def test_dispatch_batch_skips_services_when_source_has_no_companies():
+    from app.tasks import scheduler
+
+    fetch_task = MagicMock()
+    with (
+        patch.object(scheduler, "_get_redis") as get_redis,
+        patch.object(scheduler, "SessionLocal") as session_factory,
+    ):
+        assert scheduler._dispatch_batch("lever", "cursor", [], fetch_task) == {"dispatched": []}
+
+    get_redis.assert_not_called()
+    session_factory.assert_not_called()
+    fetch_task.delay.assert_not_called()
