@@ -25,6 +25,19 @@ def test_load_target_companies_accepts_valid_entries(tmp_path):
     }
 
 
+def test_load_target_companies_uses_token_for_missing_or_null_display_name(tmp_path):
+    path = _write_config(
+        tmp_path, "greenhouse:\n  - {token: acme, name: null}\n  - {token: example}\n",
+    )
+
+    assert load_target_companies(path) == {
+        "greenhouse": [
+            {"token": "acme", "name": "acme"},
+            {"token": "example", "name": "example"},
+        ],
+    }
+
+
 @pytest.mark.parametrize(
     "contents",
     [
