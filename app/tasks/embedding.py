@@ -49,16 +49,19 @@ def _build_text(posting: Posting) -> str:
 )
 def embed_posting(self, posting_id: int):
     """Compute and store the 384-d embedding for a single posting."""
-    db = SessionLocal()
     try:
-        posting = db.get(Posting, posting_id)
-        if not posting:
-            logger.warning(f"embed_posting: posting {posting_id} not found, skipping")
-            return {"posting_id": posting_id, "skipped": True}
+        # Copy the text while the row is attached, then return the connection
+        # to the pool before model loading or inference.
+        with SessionLocal() as db:
+            posting = db.get(Posting, posting_id)
+            if posting is None:
+                logger.warning("embed_posting: posting %s not found, skipping", posting_id)
+                return {"posting_id": posting_id, "skipped": True}
 
-        content = _build_text(posting)
-        title = posting.title
-        description = posting.description
+            content = _build_text(posting)
+            title = posting.title
+            description = posting.description
+
         # normalize_embeddings=True matches the model's training convention (MNR loss on unit sphere)
         # and keeps inner-product search viable as a future optimisation (dot product == cosine on unit vectors).
         # Cosine similarity is scale-invariant, so vector_cosine_ops ranks identically either way.
@@ -76,20 +79,17 @@ def embed_posting(self, posting_id: int):
             current = current.where(Posting.description.is_(None))
         else:
             current = current.where(Posting.description == description)
-        result = db.execute(
-            current.values(embedding=vec).execution_options(synchronize_session=False)
-        )
-        db.commit()
-        if result.rowcount == 0:
+        with SessionLocal.begin() as db:
+            result = db.execute(
+                current.values(embedding=vec).execution_options(synchronize_session=False)
+            )
+            updated = result.rowcount
+        if updated == 0:
             logger.info("Skipped stale embedding for posting %s", posting_id)
             return {"posting_id": posting_id, "skipped": True, "reason": "content_changed"}
         logger.debug(f"Embedded posting {posting_id}")
         return {"posting_id": posting_id, "embedded": True}
-    except Exception:
-        db.rollback()
-        raise
     finally:
-        db.close()
         _clear_pending(posting_id)
 
 

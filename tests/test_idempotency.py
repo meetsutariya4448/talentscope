@@ -308,8 +308,12 @@ def test_embed_posting_does_not_publish_vector_for_stale_content(db):
     posting_id = posting.id
     session_factory = sessionmaker(bind=db.get_bind())
 
+    pool = db.get_bind().pool
+    checkouts_before_inference = pool.checkedout()
+
     class EditingModel:
         def encode(self, _content, normalize_embeddings=True):
+            assert pool.checkedout() == checkouts_before_inference
             with session_factory() as concurrent:
                 current = concurrent.get(Posting, posting_id)
                 current.description = "Updated requirements"
