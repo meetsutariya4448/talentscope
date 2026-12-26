@@ -78,7 +78,7 @@ def _update_task_execution(task_id, *, state, finished, error=None):
         row.state = state
         if state == "RETRY":
             row.retries = (row.retries or 0) + 1
-        if error:
+        if state == "SUCCESS" or error:
             row.error = error
         if finished:
             row.finished_at = datetime.now(timezone.utc)
