@@ -203,7 +203,7 @@ def test_prerun_then_postrun_records_success(db):
     assert row.finished_at is not None
 
 
-def test_retry_increments_retry_count_and_records_reason(db):
+def test_success_after_retries_clears_error_and_retains_retry_count(db):
     import app.tasks.monitoring as monitoring_mod
 
     task_name = "app.tasks.scheduler.dispatch_lever_batch"
@@ -225,6 +225,17 @@ def test_retry_increments_retry_count_and_records_reason(db):
     assert row.retries == 2
     assert row.finished_at is None  # still in flight
     assert "redis down" in row.error
+
+    with patch.object(monitoring_mod, "SessionLocal", _session_factory(db)):
+        monitoring_mod._on_task_postrun(
+            sender=_mock_sender(task_name), task_id="task-2", state="SUCCESS",
+        )
+
+    db.refresh(row)
+    assert row.state == "SUCCESS"
+    assert row.retries == 2
+    assert row.finished_at is not None
+    assert row.error is None
 
 
 def test_postrun_does_not_overwrite_a_failure_recorded_by_task_failure(db):
